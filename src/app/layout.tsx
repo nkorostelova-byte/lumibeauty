@@ -5,6 +5,7 @@ import { Toaster } from 'react-hot-toast';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import AuthHydration from '@/components/layout/AuthHydration';
+import ThemeInit from '@/components/layout/ThemeInit';
 
 const inter = Inter({ subsets: ['latin', 'cyrillic'], variable: '--font-inter' });
 
@@ -30,6 +31,7 @@ export default function RootLayout({
         />
       </head>
       <body className={`${inter.variable} font-sans bg-lumi-milk`} suppressHydrationWarning>
+        <ThemeInit />
         <AuthHydration />
         <Header />
         <main className="min-h-screen">

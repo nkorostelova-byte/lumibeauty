@@ -1,12 +1,90 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, X, ChevronLeft, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { galleryItems, serviceCategories } from '@/data/mock';
 import { cn } from '@/lib/utils';
 
+// ============ LIGHTBOX ============
+function Lightbox({ items, index, onClose, onPrev, onNext }: {
+  items: typeof galleryItems;
+  index: number;
+  onClose: () => void;
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  const item = items[index];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <div
+        className="relative max-w-3xl w-full max-h-[90vh] flex flex-col"
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Close */}
+        <button
+          onClick={onClose}
+          className="absolute -top-12 right-0 text-white/70 hover:text-white transition-colors"
+        >
+          <X className="w-6 h-6" />
+        </button>
+
+        {/* Image */}
+        <div className="relative rounded-2xl overflow-hidden bg-black">
+          <img
+            src={item.imageUrl}
+            alt={item.description}
+            className="w-full max-h-[70vh] object-contain"
+          />
+        </div>
+
+        {/* Caption */}
+        <div className="mt-4 px-2 text-white">
+          <div className="flex items-center gap-2 mb-1">
+            <span className="inline-block bg-lumi-rose/80 text-white text-xs px-3 py-1 rounded-full">
+              {item.categoryName}
+            </span>
+            {item.masterName && (
+              <span className="text-white/60 text-sm">👩‍🎨 {item.masterName}</span>
+            )}
+          </div>
+          {item.description && (
+            <p className="text-white text-base font-medium">{item.description}</p>
+          )}
+        </div>
+
+        {/* Navigation */}
+        <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 flex justify-between pointer-events-none px-2">
+          <button
+            onClick={onPrev}
+            className="pointer-events-auto w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button
+            onClick={onNext}
+            className="pointer-events-auto w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+          >
+            <ChevronRightIcon className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Counter */}
+        <div className="text-center mt-3 text-white/50 text-sm">
+          {index + 1} / {items.length}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============ GALLERY PAGE ============
 export default function GalleryPage() {
   const [activeFilter, setActiveFilter] = useState<string>('all');
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const filters = [
     { id: 'all', label: 'Всі роботи' },
@@ -16,6 +94,11 @@ export default function GalleryPage() {
   const filtered = activeFilter === 'all'
     ? galleryItems
     : galleryItems.filter(g => g.categoryId === activeFilter);
+
+  const openLightbox = (idx: number) => setLightboxIndex(idx);
+  const closeLightbox = () => setLightboxIndex(null);
+  const prevImage = () => setLightboxIndex(i => i !== null ? (i - 1 + filtered.length) % filtered.length : null);
+  const nextImage = () => setLightboxIndex(i => i !== null ? (i + 1) % filtered.length : null);
 
   return (
     <div className="bg-lumi-milk min-h-screen">
@@ -50,27 +133,40 @@ export default function GalleryPage() {
           ))}
         </div>
 
-        {/* Gallery Grid */}
+        {/* Gallery Grid with captions always visible below */}
         <div className="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4">
-          {filtered.map((item) => (
-            <div key={item.id} className="group relative overflow-hidden rounded-2xl break-inside-avoid shadow-soft hover:shadow-hover transition-all duration-300">
-              <img
-                src={item.imageUrl}
-                alt={item.description}
-                className="w-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              <div className="absolute bottom-0 left-0 right-0 p-4 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
-                <span className="inline-block bg-lumi-rose/90 text-white text-xs px-2.5 py-1 rounded-full mb-1">
-                  {item.categoryName}
-                </span>
-                {item.description && (
-                  <p className="text-white text-sm font-medium leading-snug">{item.description}</p>
-                )}
-                {item.masterName && (
-                  <p className="text-white/70 text-xs mt-1">{item.masterName}</p>
-                )}
+          {filtered.map((item, idx) => (
+            <div
+              key={item.id}
+              className="break-inside-avoid cursor-pointer"
+              onClick={() => openLightbox(idx)}
+            >
+              <div className="group relative overflow-hidden rounded-2xl shadow-soft hover:shadow-hover transition-all duration-300">
+                <img
+                  src={item.imageUrl}
+                  alt={item.description}
+                  className="w-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                {/* Hover overlay */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                <div className="absolute bottom-0 left-0 right-0 p-3 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
+                  <span className="inline-block bg-lumi-rose/90 text-white text-xs px-2.5 py-1 rounded-full mb-1">
+                    {item.categoryName}
+                  </span>
+                  {item.masterName && (
+                    <p className="text-white/80 text-xs">👩‍🎨 {item.masterName}</p>
+                  )}
+                </div>
               </div>
+              {/* Caption always visible below image */}
+              {item.description && (
+                <div className="px-1 pt-2 pb-3">
+                  <p className="text-lumi-text text-sm font-medium leading-snug">{item.description}</p>
+                  {item.masterName && (
+                    <p className="text-lumi-muted text-xs mt-0.5">{item.masterName}</p>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -82,6 +178,17 @@ export default function GalleryPage() {
           </div>
         )}
       </div>
+
+      {/* Lightbox */}
+      {lightboxIndex !== null && (
+        <Lightbox
+          items={filtered}
+          index={lightboxIndex}
+          onClose={closeLightbox}
+          onPrev={prevImage}
+          onNext={nextImage}
+        />
+      )}
     </div>
   );
 }

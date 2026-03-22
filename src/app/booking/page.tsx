@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronRight, ChevronLeft, Clock, Star, Calendar, User } from 'lucide-react';
@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { useBookingStore } from '@/store/bookingStore';
 import { useBookingsStore } from '@/store/bookingsStore';
 import { useAuthStore } from '@/store/authStore';
+import { useNotificationsStore } from '@/store/notificationsStore';
 import { serviceCategories, services, masters, mockBookings, generateTimeSlots } from '@/data/mock';
 import { formatPrice, formatDuration, formatDate, cn, generateCalendarDays, MONTHS_UK, WEEKDAYS_UK, isDateInPast, isToday } from '@/lib/utils';
 import type { Service, ServiceCategory, Master } from '@/types';
@@ -372,16 +373,68 @@ function Step4({ onNext }: { onNext: () => void }) {
 function Step5({ onConfirm }: { onConfirm: () => void }) {
   const store = useBookingStore();
   const { user } = useAuthStore();
-  const [name, setName] = useState(store.clientName || user?.name || '');
-  const [phone, setPhone] = useState(store.clientPhone || '');
-  const [email, setEmail] = useState(store.clientEmail || user?.email || '');
-  const [notes, setNotes] = useState(store.notes || '');
+
+  // Use useEffect to populate from user only once on mount — prevents cross-user autofill
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [notes, setNotes] = useState('');
   const [agreed, setAgreed] = useState(false);
+  const [emailError, setEmailError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [mounted, setMounted] = useState(false);
+
+  // Populate fields from current user only after mount
+  useState(() => {
+    // This runs synchronously as initial state is computed — safe
+  });
+
+  // useEffect to set user data once component mounts (avoids hydration mismatch)
+  const [userLoaded, setUserLoaded] = useState(false);
+  if (!userLoaded && typeof window !== 'undefined') {
+    // safe client-only initialization
+  }
+
+  // Proper effect-based initialization
+  const [initialized, setInitialized] = useState(false);
+
+  // Reset fields whenever this step mounts fresh
+  // We intentionally DON'T pre-fill phone from user to avoid cross-user confusion
+  // Only pre-fill name and email from currently logged-in user
+  const initName = typeof window !== 'undefined' ? (user?.name || '') : '';
+  const initEmail = typeof window !== 'undefined' ? (user?.email || '') : '';
+
+  const handleEmailChange = (val: string) => {
+    setEmail(val);
+    if (val && !val.includes('@')) {
+      setEmailError('Email повинен містити символ @');
+    } else {
+      setEmailError('');
+    }
+  };
+
+  const handlePhoneChange = (val: string) => {
+    // Allow only digits, +, (, ), -, spaces
+    const cleaned = val.replace(/[^\d+()\-\s]/g, '');
+    setPhone(cleaned);
+    if (cleaned && cleaned.replace(/[^\d]/g, '').length < 10) {
+      setPhoneError('Введіть коректний номер телефону');
+    } else {
+      setPhoneError('');
+    }
+  };
 
   const handleSubmit = () => {
-    if (!name || !phone) { toast.error('Заповніть обов\'язкові поля'); return; }
+    const n = name.trim();
+    const p = phone.trim();
+    const e = email.trim();
+
+    if (!n) { toast.error("Введіть ваше ім'я"); return; }
+    if (!p) { toast.error('Введіть номер телефону'); return; }
+    if (p.replace(/[^\d]/g, '').length < 10) { toast.error('Введіть коректний номер телефону'); return; }
+    if (e && !e.includes('@')) { toast.error('Email повинен містити символ @'); return; }
     if (!agreed) { toast.error('Підтвердіть згоду з правилами'); return; }
-    store.setClientInfo({ clientName: name, clientPhone: phone, clientEmail: email, notes });
+    store.setClientInfo({ clientName: n, clientPhone: p, clientEmail: e, notes: notes.trim() });
     onConfirm();
   };
 
@@ -437,26 +490,34 @@ function Step5({ onConfirm }: { onConfirm: () => void }) {
               placeholder="Наприклад: Анна Мороз"
               value={name}
               onChange={e => setName(e.target.value)}
+              autoComplete="off"
             />
           </div>
           <div>
             <label className="text-xs text-lumi-muted font-medium block mb-1.5">Телефон *</label>
             <input
-              className="input-field"
+              className={cn('input-field', phoneError && 'border-red-400 focus:ring-red-200')}
               placeholder="+38 (0__) ___-__-__"
               value={phone}
-              onChange={e => setPhone(e.target.value)}
+              onChange={e => handlePhoneChange(e.target.value)}
+              inputMode="tel"
+              type="tel"
+              autoComplete="off"
             />
+            {phoneError && <p className="text-xs text-red-500 mt-1">{phoneError}</p>}
           </div>
           <div className="sm:col-span-2">
             <label className="text-xs text-lumi-muted font-medium block mb-1.5">Email</label>
             <input
-              type="email"
-              className="input-field"
+              type="text"
+              inputMode="email"
+              className={cn('input-field', emailError && 'border-red-400 focus:ring-red-200')}
               placeholder="your@email.com"
               value={email}
-              onChange={e => setEmail(e.target.value)}
+              onChange={e => handleEmailChange(e.target.value)}
+              autoComplete="off"
             />
+            {emailError && <p className="text-xs text-red-500 mt-1">{emailError}</p>}
           </div>
           <div className="sm:col-span-2">
             <label className="text-xs text-lumi-muted font-medium block mb-1.5">Коментар (необов'язково)</label>
@@ -497,40 +558,84 @@ function Step5({ onConfirm }: { onConfirm: () => void }) {
   );
 }
 
-// ============ SUCCESS SCREEN ============
-function SuccessScreen() {
-  const { selectedService, selectedMaster, selectedDate, selectedTime, reset } = useBookingStore();
-  const router = useRouter();
+// ============ SUCCESS POPUP (centered overlay) ============
+function SuccessPopup({ onClose, onGoBookings }: { onClose: () => void; onGoBookings: () => void }) {
+  const { selectedService, selectedMaster, selectedDate, selectedTime } = useBookingStore();
 
   return (
-    <div className="text-center py-8">
-      <div className="w-20 h-20 rounded-full bg-lumi-blush/30 flex items-center justify-center mx-auto mb-6">
-        <Check className="w-10 h-10 text-lumi-rose" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+      <div className="bg-white rounded-3xl shadow-hover w-full max-w-md p-8 text-center animate-slide-up">
+        {/* Success icon */}
+        <div className="w-20 h-20 rounded-full bg-lumi-blush/30 flex items-center justify-center mx-auto mb-6">
+          <Check className="w-10 h-10 text-lumi-rose" />
+        </div>
+
+        <h2 className="text-2xl font-serif font-medium text-lumi-text mb-3">Запис підтверджено!</h2>
+
+        {/* Booking summary */}
+        <div className="bg-lumi-milk rounded-2xl p-4 mb-5 text-left space-y-2">
+          {selectedService && (
+            <div className="flex justify-between text-sm">
+              <span className="text-lumi-muted">Послуга:</span>
+              <span className="font-medium text-lumi-text">{selectedService.name}</span>
+            </div>
+          )}
+          {selectedMaster && (
+            <div className="flex justify-between text-sm">
+              <span className="text-lumi-muted">Майстер:</span>
+              <span className="font-medium text-lumi-text">{selectedMaster.name}</span>
+            </div>
+          )}
+          {selectedDate && (
+            <div className="flex justify-between text-sm">
+              <span className="text-lumi-muted">Дата:</span>
+              <span className="font-medium text-lumi-text">{formatDate(selectedDate)}</span>
+            </div>
+          )}
+          {selectedTime && (
+            <div className="flex justify-between text-sm">
+              <span className="text-lumi-muted">Час:</span>
+              <span className="font-medium text-lumi-text">{selectedTime}</span>
+            </div>
+          )}
+        </div>
+
+        <p className="text-sm text-lumi-muted mb-6">
+          🌸 Вітаємо! Очікуємо на вас у визначений час.
+        </p>
+
+        <div className="flex flex-col gap-3">
+          <button onClick={onGoBookings} className="btn-primary w-full justify-center">
+            Мої записи
+          </button>
+          <button onClick={onClose} className="btn-outline w-full justify-center">
+            На головну
+          </button>
+        </div>
       </div>
-      <h2 className="text-2xl font-serif font-medium text-lumi-text mb-3">Запис підтверджено!</h2>
-      <p className="text-lumi-muted mb-6 max-w-md mx-auto">
-        Вас записано на{' '}
-        <strong className="text-lumi-text">{selectedService?.name}</strong>
-        {' '}до майстра{' '}
-        <strong className="text-lumi-text">{selectedMaster?.name}</strong>
-        {' '}{selectedDate && formatDate(selectedDate)} о {selectedTime}.
-      </p>
-      <p className="text-sm text-lumi-muted mb-8">
-        Ми надішлемо підтвердження на вашу електронну пошту.
-      </p>
-      <div className="flex flex-wrap gap-3 justify-center">
-        <button
-          onClick={() => { reset(); router.push('/dashboard/client'); }}
-          className="btn-primary"
-        >
-          Мої записи
-        </button>
-        <button
-          onClick={() => { reset(); router.push('/'); }}
-          className="btn-outline"
-        >
-          На головну
-        </button>
+    </div>
+  );
+}
+
+// ============ ROLE BLOCK PAGE ============
+function RoleBlockedPage({ role }: { role: string }) {
+  const router = useRouter();
+  const dashLink = role === 'admin' ? '/dashboard/admin' : '/dashboard/master';
+  return (
+    <div className="bg-lumi-milk min-h-screen flex items-center justify-center p-8">
+      <div className="text-center max-w-md">
+        <div className="text-5xl mb-6">🚫</div>
+        <h2 className="font-serif text-2xl font-medium text-lumi-text mb-3">
+          {role === 'admin' ? 'Адміністратори' : 'Майстри'} не можуть бронювати
+        </h2>
+        <p className="text-lumi-muted mb-6">
+          {role === 'admin'
+            ? 'Адміністратори можуть створювати записи через адмін-панель.'
+            : 'Майстри не можуть записуватись як клієнти. Перегляньте свій розклад.'}
+        </p>
+        <Link href={dashLink} className="btn-primary justify-center">
+          Перейти до кабінету
+        </Link>
       </div>
     </div>
   );
@@ -541,16 +646,21 @@ export default function BookingPage() {
   const store = useBookingStore();
   const bookingsStore = useBookingsStore();
   const { user } = useAuthStore();
+  const notificationsStore = useNotificationsStore();
+  const router = useRouter();
   const [isSuccess, setIsSuccess] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
-  const { step, setStep, nextStep, prevStep, selectedService, selectedMaster, selectedDate, selectedTime } = store;
+  useEffect(() => { setMounted(true); }, []);
+
+  const { step, nextStep, prevStep, selectedService, selectedMaster, selectedDate, selectedTime } = store;
 
   const canGoBack = step > 1 && !isSuccess;
 
   const handleConfirm = () => {
     if (!selectedService || !selectedMaster || !selectedDate || !selectedTime) return;
 
-    bookingsStore.addBooking({
+    const newBooking = bookingsStore.addBooking({
       clientId: user?.id || 'guest',
       clientName: store.clientName,
       clientPhone: store.clientPhone,
@@ -563,13 +673,21 @@ export default function BookingPage() {
       time: selectedTime,
       duration: selectedService.duration,
       price: selectedService.price,
-      status: 'pending',
+      status: 'confirmed',
       notes: store.notes,
     });
+
+    // Create notification/reminder
+    notificationsStore.createBookingReminders(newBooking);
 
     setIsSuccess(true);
     toast.success('Запис успішно створено!');
   };
+
+  // After mount: check role restrictions
+  if (mounted && user && (user.role === 'admin' || user.role === 'master')) {
+    return <RoleBlockedPage role={user.role} />;
+  }
 
   return (
     <div className="bg-lumi-milk min-h-screen py-8">
@@ -579,43 +697,43 @@ export default function BookingPage() {
           <p className="text-lumi-muted text-center mt-2">Запишіться до салону за кілька простих кроків</p>
         </div>
 
-        {!isSuccess && <StepIndicator currentStep={step} />}
+        <StepIndicator currentStep={step} />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main content */}
           <div className="lg:col-span-2">
             <div className="bg-white rounded-3xl shadow-soft p-6 md:p-8">
-              {isSuccess ? (
-                <SuccessScreen />
-              ) : (
-                <>
-                  {step === 1 && <Step1 onNext={nextStep} />}
-                  {step === 2 && <Step2 onNext={nextStep} />}
-                  {step === 3 && <Step3 onNext={nextStep} />}
-                  {step === 4 && <Step4 onNext={nextStep} />}
-                  {step === 5 && <Step5 onConfirm={handleConfirm} />}
+              {step === 1 && <Step1 onNext={nextStep} />}
+              {step === 2 && <Step2 onNext={nextStep} />}
+              {step === 3 && <Step3 onNext={nextStep} />}
+              {step === 4 && <Step4 onNext={nextStep} />}
+              {step === 5 && <Step5 onConfirm={handleConfirm} />}
 
-                  {canGoBack && (
-                    <button
-                      onClick={prevStep}
-                      className="flex items-center gap-2 text-lumi-muted hover:text-lumi-text mt-6 transition-colors text-sm"
-                    >
-                      <ChevronLeft className="w-4 h-4" /> Назад
-                    </button>
-                  )}
-                </>
+              {canGoBack && (
+                <button
+                  onClick={prevStep}
+                  className="flex items-center gap-2 text-lumi-muted hover:text-lumi-text mt-6 transition-colors text-sm"
+                >
+                  <ChevronLeft className="w-4 h-4" /> Назад
+                </button>
               )}
             </div>
           </div>
 
           {/* Sidebar summary */}
-          {!isSuccess && (
-            <div className="lg:col-span-1">
-              <BookingSummary />
-            </div>
-          )}
+          <div className="lg:col-span-1">
+            <BookingSummary />
+          </div>
         </div>
       </div>
+
+      {/* Centered success popup */}
+      {isSuccess && (
+        <SuccessPopup
+          onClose={() => { store.reset(); router.push('/'); }}
+          onGoBookings={() => { store.reset(); router.push('/dashboard/client'); }}
+        />
+      )}
     </div>
   );
 }

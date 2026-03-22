@@ -2,8 +2,10 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { Menu, X, User, LogOut, ChevronDown } from 'lucide-react';
+import { Menu, X, User, LogOut, ChevronDown, Sun, Moon, Bell } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
+import { useThemeStore } from '@/store/themeStore';
+import { useNotificationsStore } from '@/store/notificationsStore';
 import { cn, getInitials } from '@/lib/utils';
 
 const navLinks = [
@@ -40,6 +42,9 @@ export default function Header() {
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [pathname]);
+
+  const { isDark, toggleTheme } = useThemeStore();
+  const unreadCount = useNotificationsStore(s => s.getUnreadCount());
 
   const getDashboardLink = () => {
     if (!currentUser) return '/auth/login';
@@ -146,6 +151,31 @@ export default function Header() {
               ) : (
                 <Link href="/auth/login" className="btn-ghost text-sm">
                   Увійти
+                </Link>
+              )}
+
+              {/* Dark mode toggle */}
+              <button
+                onClick={toggleTheme}
+                className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-lumi-cream transition-colors"
+                title={isDark ? 'Світла тема' : 'Темна тема'}
+              >
+                {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-lumi-muted" />}
+              </button>
+
+              {/* Notifications bell (for logged-in clients) */}
+              {currentUser && currentUser.role === 'client' && (
+                <Link
+                  href="/dashboard/client"
+                  className="relative w-9 h-9 flex items-center justify-center rounded-full hover:bg-lumi-cream transition-colors"
+                  title="Нотифікації"
+                >
+                  <Bell className="w-4 h-4 text-lumi-muted" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1 right-1 w-4 h-4 bg-lumi-rose text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
                 </Link>
               )}
 

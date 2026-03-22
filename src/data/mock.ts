@@ -254,6 +254,18 @@ export const contactInfo: ContactInfo = {
 };
 
 // ============ MOCK BOOKINGS ============
+// Helper to get future date
+const futureDate = (daysFromNow: number): string => {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromNow);
+  return d.toISOString().split('T')[0];
+};
+const pastDate = (daysAgo: number): string => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return d.toISOString().split('T')[0];
+};
+
 export const mockBookings: Booking[] = [
   {
     id: 'book-1',
@@ -265,12 +277,12 @@ export const mockBookings: Booking[] = [
     serviceId: 'man-2',
     serviceName: 'Манікюр + Гель-лак',
     categoryName: 'Манікюр',
-    date: '2024-07-20',
+    date: futureDate(3),
     time: '14:00',
     duration: 90,
     price: 600,
     status: 'confirmed',
-    createdAt: '2024-07-15',
+    createdAt: pastDate(5),
   },
   {
     id: 'book-2',
@@ -282,12 +294,12 @@ export const mockBookings: Booking[] = [
     serviceId: 'lash-1',
     serviceName: 'Нарощування вій (класика)',
     categoryName: 'Вії',
-    date: '2024-07-25',
+    date: futureDate(10),
     time: '11:00',
     duration: 120,
     price: 800,
     status: 'pending',
-    createdAt: '2024-07-16',
+    createdAt: pastDate(3),
   },
   {
     id: 'book-3',
@@ -299,12 +311,12 @@ export const mockBookings: Booking[] = [
     serviceId: 'man-4',
     serviceName: 'Манікюр + Дизайн',
     categoryName: 'Манікюр',
-    date: '2024-06-10',
+    date: pastDate(15),
     time: '16:00',
     duration: 120,
     price: 650,
     status: 'completed',
-    createdAt: '2024-06-05',
+    createdAt: pastDate(20),
   },
 ];
 

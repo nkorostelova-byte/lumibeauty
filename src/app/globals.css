@@ -286,3 +286,47 @@
 .admin-table tr:hover td {
   @apply bg-lumi-milk;
 }
+
+/* ===== DARK MODE ===== */
+.dark {
+  color-scheme: dark;
+}
+
+.dark body {
+  background-color: #1a1017;
+  color: #f0e8e4;
+}
+
+.dark .bg-white { background-color: #231820 !important; }
+.dark .bg-lumi-milk { background-color: #1a1017 !important; }
+.dark .bg-lumi-cream { background-color: #2a1f26 !important; }
+.dark .bg-lumi-cream\/50 { background-color: rgba(42,31,38,0.5) !important; }
+.dark .text-lumi-text { color: #f0e8e4 !important; }
+.dark .text-lumi-muted { color: #a89aa0 !important; }
+.dark .border-lumi-border { border-color: #3d2d38 !important; }
+.dark .border-b { border-color: #3d2d38 !important; }
+.dark .border-t { border-color: #3d2d38 !important; }
+.dark .shadow-soft { box-shadow: 0 2px 16px rgba(0,0,0,0.4) !important; }
+.dark .shadow-card { box-shadow: 0 4px 24px rgba(0,0,0,0.4) !important; }
+.dark .shadow-hover { box-shadow: 0 8px 32px rgba(0,0,0,0.5) !important; }
+.dark .card { background-color: #231820 !important; }
+.dark .card-hover { background-color: #231820 !important; }
+.dark .input-field {
+  background-color: #2a1f26 !important;
+  border-color: #3d2d38 !important;
+  color: #f0e8e4 !important;
+}
+.dark .input-field::placeholder { color: #a89aa0 !important; }
+.dark .glass {
+  background: rgba(35, 24, 32, 0.85) !important;
+  border-color: rgba(255,255,255,0.1) !important;
+}
+.dark .section-tag {
+  background-color: rgba(212, 132, 138, 0.15) !important;
+}
+.dark .bg-lumi-blush\/30 { background-color: rgba(212,132,138,0.1) !important; }
+.dark .bg-lumi-blush\/40 { background-color: rgba(212,132,138,0.12) !important; }
+.dark .bg-lumi-blush\/20 { background-color: rgba(212,132,138,0.08) !important; }
+.dark .hover\:bg-lumi-cream:hover { background-color: #2a1f26 !important; }
+.dark .bg-lumi-text { background-color: #0f0a0d !important; }
+.dark header { background-color: rgba(26, 16, 23, 0.95) !important; }

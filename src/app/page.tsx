@@ -1,9 +1,11 @@
 'use client';
 import Link from 'next/link';
-import Image from 'next/image';
 import { ArrowRight, Star, Users, Award, Calendar, ChevronRight, Quote } from 'lucide-react';
 import { serviceCategories, masters, reviews } from '@/data/mock';
-import { formatPrice } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
+import { useBookingsStore } from '@/store/bookingsStore';
+import { formatPrice, formatDate } from '@/lib/utils';
+import { useState, useEffect } from 'react';
 
 // ============ STAR RATING ============
 function StarRating({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }) {
@@ -26,16 +28,16 @@ function StarRating({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md
 // ============ SERVICE CATEGORY CARD ============
 function ServiceCard({ category }: { category: typeof serviceCategories[0] }) {
   return (
-    <Link href={`/services?category=${category.slug}`} className="group">
-      <div className="card-hover p-6 flex flex-col items-center text-center gap-4">
-        <div className="w-16 h-16 rounded-2xl bg-lumi-cream flex items-center justify-center text-3xl group-hover:bg-lumi-blush/40 transition-colors duration-300">
+    <Link href={`/services?category=${category.slug}`} className="group h-full">
+      <div className="card-hover p-6 flex flex-col items-center text-center gap-4 h-full">
+        <div className="w-16 h-16 rounded-2xl bg-lumi-cream flex items-center justify-center text-3xl group-hover:bg-lumi-blush/40 transition-colors duration-300 flex-shrink-0">
           {category.icon}
         </div>
-        <div>
+        <div className="flex-1 flex flex-col">
           <h3 className="font-serif font-medium text-lumi-text text-lg mb-1">{category.name}</h3>
-          <p className="text-lumi-muted text-sm leading-relaxed line-clamp-2">{category.description}</p>
+          <p className="text-lumi-muted text-sm leading-relaxed flex-1">{category.description}</p>
         </div>
-        <span className="text-lumi-rose text-sm font-medium flex items-center gap-1 group-hover:gap-2 transition-all">
+        <span className="text-lumi-rose text-sm font-medium flex items-center gap-1 group-hover:gap-2 transition-all flex-shrink-0">
           Переглянути <ChevronRight className="w-4 h-4" />
         </span>
       </div>
@@ -50,6 +52,71 @@ const stats = [
   { icon: Calendar, label: 'Завершених записів', value: '12 000+' },
   { icon: Star, label: 'Середня оцінка', value: '4.9' },
 ];
+
+// ============ NEXT BOOKING POPUP ============
+function NextBookingCard() {
+  const [mounted, setMounted] = useState(false);
+  const { user } = useAuthStore();
+  const bookings = useBookingsStore(s => s.bookings);
+
+  useEffect(() => { setMounted(true); }, []);
+
+  if (!mounted || !user) {
+    // Default decorative card for guests
+    return (
+      <div className="absolute -left-8 top-1/4 glass rounded-2xl p-4 shadow-card animate-float">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-lumi-rose flex items-center justify-center text-white text-lg">
+            💅
+          </div>
+          <div>
+            <p className="text-xs text-lumi-muted">Запишіться онлайн</p>
+            <p className="text-sm font-semibold text-lumi-text">За 2 хвилини</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Find next upcoming booking for logged-in user
+  const today = new Date().toISOString().split('T')[0];
+  const userBookings = bookings
+    .filter(b => b.clientId === user.id && b.status !== 'cancelled' && b.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+
+  const nextBooking = userBookings[0];
+
+  if (!nextBooking) {
+    return (
+      <div className="absolute -left-8 top-1/4 glass rounded-2xl p-4 shadow-card animate-float">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-lumi-rose flex items-center justify-center text-white text-lg">
+            📅
+          </div>
+          <div>
+            <p className="text-xs text-lumi-muted">Немає записів</p>
+            <p className="text-sm font-semibold text-lumi-text">Записатись зараз</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="absolute -left-8 top-1/4 glass rounded-2xl p-4 shadow-card animate-float max-w-[200px]">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-lumi-rose flex items-center justify-center text-white text-lg flex-shrink-0">
+          💅
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs text-lumi-muted">Наступний запис</p>
+          <p className="text-sm font-semibold text-lumi-text leading-tight truncate">{nextBooking.serviceName}</p>
+          <p className="text-xs text-lumi-muted mt-0.5">{nextBooking.date === today ? 'Сьогодні' : formatDate(nextBooking.date)} · {nextBooking.time}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ============ HOME PAGE ============
 export default function HomePage() {
@@ -124,18 +191,8 @@ export default function HomePage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-lumi-text/10 to-transparent" />
               </div>
 
-              {/* Floating card — next booking */}
-              <div className="absolute -left-8 top-1/4 glass rounded-2xl p-4 shadow-card animate-float">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-lumi-rose flex items-center justify-center text-white text-lg">
-                    💅
-                  </div>
-                  <div>
-                    <p className="text-xs text-lumi-muted">Наступний запис</p>
-                    <p className="text-sm font-semibold text-lumi-text">Манікюр — 14:00</p>
-                  </div>
-                </div>
-              </div>
+              {/* Dynamic next booking popup */}
+              <NextBookingCard />
 
               {/* Floating card — rating */}
               <div className="absolute -right-6 bottom-1/4 glass rounded-2xl p-4 shadow-card">
@@ -187,7 +244,8 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-6">
+          {/* Equal-height grid for service cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-6 items-stretch">
             {serviceCategories.map((category) => (
               <ServiceCard key={category.id} category={category} />
             ))}
@@ -196,52 +254,6 @@ export default function HomePage() {
           <div className="text-center mt-10">
             <Link href="/services" className="btn-secondary">
               Всі послуги та ціни <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ===== HOW IT WORKS ===== */}
-      <section className="section bg-white">
-        <div className="page-container">
-          <div className="text-center mb-12">
-            <span className="section-tag">Як це працює</span>
-            <h2 className="section-title">Запис за 2 хвилини</h2>
-            <p className="section-subtitle mx-auto">
-              Простий та зручний процес онлайн-бронювання без зайвих кроків та очікування.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 relative">
-            {/* Connector line */}
-            <div className="hidden md:block absolute top-12 left-1/4 right-1/4 h-px bg-gradient-to-r from-lumi-border via-lumi-rose/30 to-lumi-border" />
-
-            {[
-              { step: '01', icon: '🎯', title: 'Обери послугу', desc: 'Переглянь каталог послуг та обери те, що потрібно' },
-              { step: '02', icon: '👩‍🎨', title: 'Обери майстра', desc: 'Ознайомся з портфоліо та відгуками майстрів' },
-              { step: '03', icon: '📅', title: 'Обери дату', desc: 'Вибери зручний день та час у нашому календарі' },
-              { step: '04', icon: '✅', title: 'Підтверди запис', desc: 'Отримай підтвердження та чекай на свій сеанс!' },
-            ].map((item, idx) => (
-              <div key={idx} className="flex flex-col items-center text-center gap-4 p-6 relative">
-                <div className="relative">
-                  <div className="w-20 h-20 rounded-3xl bg-lumi-cream flex items-center justify-center text-4xl">
-                    {item.icon}
-                  </div>
-                  <div className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-lumi-rose text-white text-xs font-bold flex items-center justify-center">
-                    {item.step}
-                  </div>
-                </div>
-                <div>
-                  <h3 className="font-serif font-medium text-lumi-text text-lg mb-2">{item.title}</h3>
-                  <p className="text-lumi-muted text-sm">{item.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="text-center mt-10">
-            <Link href="/booking" className="btn-primary text-base px-10 py-4">
-              Записатись зараз <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
@@ -366,7 +378,7 @@ export default function HomePage() {
                 Твоя краса заслуговує на найкраще
               </h2>
               <p className="text-white/70 text-lg leading-relaxed">
-                Запишись онлайн за 2 хвилини та отримай незабутній досвід у LumiBeauty
+                Запишись онлайн за кілька хвилин та отримай незабутній досвід у LumiBeauty
               </p>
               <div className="flex flex-wrap gap-3 justify-center">
                 <Link href="/booking" className="inline-flex items-center gap-2 px-8 py-4 bg-white text-lumi-rose font-medium rounded-full shadow-lg hover:shadow-xl active:scale-95 transition-all duration-200">

@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation';
 import { Calendar, Users, BarChart3, Settings, LogOut, Plus, Search, ChevronRight, Clock } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useBookingsStore } from '@/store/bookingsStore';
-import { services, masters, serviceCategories } from '@/data/mock';
+import { services, masters, serviceCategories, galleryItems as galleryItemsData } from '@/data/mock';
+import { Image } from 'lucide-react';
 import { formatDate, formatPrice, getStatusLabel, getStatusBadgeClass, cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { Booking } from '@/types';
 
-type AdminTab = 'dashboard' | 'bookings' | 'services' | 'masters' | 'clients';
+type AdminTab = 'dashboard' | 'bookings' | 'services' | 'masters' | 'gallery' | 'clients';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -47,6 +48,7 @@ export default function AdminDashboard() {
     { id: 'bookings', label: 'Записи', icon: Calendar, badge: pendingCount },
     { id: 'services', label: 'Послуги', icon: Settings },
     { id: 'masters', label: 'Майстри', icon: Users },
+    { id: 'gallery', label: 'Галерея', icon: Image },
     { id: 'clients', label: 'Клієнти', icon: Users },
   ];
 
@@ -130,6 +132,7 @@ export default function AdminDashboard() {
             )}
             {activeTab === 'services' && <ServicesTab />}
             {activeTab === 'masters' && <MastersTab />}
+            {activeTab === 'gallery' && <GalleryTab />}
             {activeTab === 'clients' && <ClientsTab bookings={allBookings} />}
           </div>
         </div>
@@ -308,17 +311,91 @@ function BookingsTab({ bookings, searchQuery, setSearchQuery, updateStatus, canc
 
 // ============ SERVICES TAB ============
 function ServicesTab() {
+  type ServiceItem = typeof services[0];
+  const [localServices, setLocalServices] = useState<ServiceItem[]>(services.map(s => ({ ...s })));
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editData, setEditData] = useState<{ name: string; price: number; duration: number }>({ name: '', price: 0, duration: 0 });
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newService, setNewService] = useState({ name: '', price: '', duration: '', categoryId: serviceCategories[0].id, description: '' });
+
+  const startEdit = (s: ServiceItem) => {
+    setEditingId(s.id);
+    setEditData({ name: s.name, price: s.price, duration: s.duration });
+  };
+
+  const saveEdit = (id: string) => {
+    setLocalServices(prev => prev.map(s => s.id === id ? { ...s, ...editData } : s));
+    setEditingId(null);
+    toast.success('Послугу оновлено');
+  };
+
+  const toggleActive = (id: string) => {
+    setLocalServices(prev => prev.map(s => s.id === id ? { ...s, isActive: !s.isActive } : s));
+    toast.success('Статус змінено');
+  };
+
+  const addService = () => {
+    if (!newService.name || !newService.price) { toast.error('Заповніть назву та ціну'); return; }
+    const added: ServiceItem = {
+      id: `custom-${Date.now()}`,
+      categoryId: newService.categoryId,
+      name: newService.name,
+      description: newService.description,
+      duration: parseInt(newService.duration) || 60,
+      price: parseInt(newService.price) || 0,
+      isActive: true,
+    };
+    setLocalServices(prev => [...prev, added]);
+    setNewService({ name: '', price: '', duration: '', categoryId: serviceCategories[0].id, description: '' });
+    setShowAddForm(false);
+    toast.success('Послугу додано');
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="font-serif font-medium text-lumi-text text-2xl">Послуги</h2>
-        <button className="btn-primary text-sm" onClick={() => toast('Функція додавання послуги (демо)')}>
+        <button className="btn-primary text-sm" onClick={() => setShowAddForm(true)}>
           <Plus className="w-4 h-4" /> Додати послугу
         </button>
       </div>
 
+      {showAddForm && (
+        <div className="bg-white rounded-2xl shadow-soft p-5 border-2 border-lumi-blush">
+          <h3 className="font-medium text-lumi-text mb-4">Нова послуга</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs text-lumi-muted block mb-1">Назва *</label>
+              <input className="input-field" value={newService.name} onChange={e => setNewService(p => ({ ...p, name: e.target.value }))} placeholder="Назва послуги" />
+            </div>
+            <div>
+              <label className="text-xs text-lumi-muted block mb-1">Категорія</label>
+              <select className="input-field" value={newService.categoryId} onChange={e => setNewService(p => ({ ...p, categoryId: e.target.value }))}>
+                {serviceCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-lumi-muted block mb-1">Ціна (грн) *</label>
+              <input className="input-field" type="number" value={newService.price} onChange={e => setNewService(p => ({ ...p, price: e.target.value }))} placeholder="500" />
+            </div>
+            <div>
+              <label className="text-xs text-lumi-muted block mb-1">Тривалість (хв)</label>
+              <input className="input-field" type="number" value={newService.duration} onChange={e => setNewService(p => ({ ...p, duration: e.target.value }))} placeholder="60" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs text-lumi-muted block mb-1">Опис</label>
+              <input className="input-field" value={newService.description} onChange={e => setNewService(p => ({ ...p, description: e.target.value }))} placeholder="Опис послуги..." />
+            </div>
+          </div>
+          <div className="flex gap-2 mt-4">
+            <button onClick={addService} className="btn-primary text-sm">Додати</button>
+            <button onClick={() => setShowAddForm(false)} className="btn-outline text-sm">Скасувати</button>
+          </div>
+        </div>
+      )}
+
       {serviceCategories.map(cat => {
-        const catServices = services.filter(s => s.categoryId === cat.id);
+        const catServices = localServices.filter(s => s.categoryId === cat.id);
         return (
           <div key={cat.id} className="bg-white rounded-2xl shadow-soft overflow-hidden">
             <div className="flex items-center gap-3 p-4 border-b border-lumi-border bg-lumi-milk">
@@ -329,15 +406,49 @@ function ServicesTab() {
             <table className="admin-table">
               <tbody>
                 {catServices.map(s => (
-                  <tr key={s.id}>
-                    <td className="font-medium text-lumi-text">{s.name}</td>
-                    <td className="text-lumi-muted text-xs hidden md:table-cell">{s.description}</td>
-                    <td className="text-lumi-muted">{s.duration} хв</td>
-                    <td className="font-semibold">{formatPrice(s.price)}</td>
+                  <tr key={s.id} className={!s.isActive ? 'opacity-50' : ''}>
                     <td>
-                      <button onClick={() => toast('Редагування (демо)')} className="text-xs text-lumi-rose hover:text-lumi-deeprose font-medium">
-                        Редагувати
-                      </button>
+                      {editingId === s.id ? (
+                        <input className="input-field text-xs py-1 px-2" value={editData.name} onChange={e => setEditData(p => ({ ...p, name: e.target.value }))} />
+                      ) : (
+                        <span className="font-medium text-lumi-text">{s.name}</span>
+                      )}
+                    </td>
+                    <td>
+                      {editingId === s.id ? (
+                        <input className="input-field text-xs py-1 px-2 w-20" type="number" value={editData.duration} onChange={e => setEditData(p => ({ ...p, duration: +e.target.value }))} />
+                      ) : (
+                        <span className="text-lumi-muted">{s.duration} хв</span>
+                      )}
+                    </td>
+                    <td>
+                      {editingId === s.id ? (
+                        <input className="input-field text-xs py-1 px-2 w-24" type="number" value={editData.price} onChange={e => setEditData(p => ({ ...p, price: +e.target.value }))} />
+                      ) : (
+                        <span className="font-semibold">{formatPrice(s.price)}</span>
+                      )}
+                    </td>
+                    <td>
+                      <span className={cn('badge', s.isActive ? 'badge-confirmed' : 'badge-cancelled')}>
+                        {s.isActive ? 'Активна' : 'Неактивна'}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="flex gap-2">
+                        {editingId === s.id ? (
+                          <>
+                            <button onClick={() => saveEdit(s.id)} className="text-xs text-emerald-600 font-medium">Зберегти</button>
+                            <button onClick={() => setEditingId(null)} className="text-xs text-lumi-muted font-medium">Скасувати</button>
+                          </>
+                        ) : (
+                          <>
+                            <button onClick={() => startEdit(s)} className="text-xs text-lumi-rose hover:text-lumi-deeprose font-medium">Редагувати</button>
+                            <button onClick={() => toggleActive(s.id)} className="text-xs text-lumi-muted hover:text-lumi-text font-medium">
+                              {s.isActive ? 'Вимкнути' : 'Увімкнути'}
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -352,46 +463,131 @@ function ServicesTab() {
 
 // ============ MASTERS TAB ============
 function MastersTab() {
+  type MasterItem = typeof masters[0];
+  const [localMasters, setLocalMasters] = useState<MasterItem[]>(masters.map(m => ({ ...m })));
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editBio, setEditBio] = useState('');
+  const [editSpecs, setEditSpecs] = useState('');
+
+  const startEdit = (m: MasterItem) => {
+    setEditingId(m.id);
+    setEditBio(m.bio);
+    setEditSpecs(m.specializations.join(', '));
+  };
+
+  const saveEdit = (id: string) => {
+    setLocalMasters(prev => prev.map(m => m.id === id
+      ? { ...m, bio: editBio, specializations: editSpecs.split(',').map(s => s.trim()).filter(Boolean) }
+      : m
+    ));
+    setEditingId(null);
+    toast.success('Профіль оновлено');
+  };
+
+  const toggleActive = (id: string) => {
+    setLocalMasters(prev => prev.map(m => m.id === id ? { ...m, isActive: !m.isActive } : m));
+    toast.success('Статус змінено');
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="font-serif font-medium text-lumi-text text-2xl">Майстри</h2>
-        <button className="btn-primary text-sm" onClick={() => toast('Функція додавання майстра (демо)')}>
+        <button className="btn-primary text-sm" onClick={() => toast('Додавання: потребує інтеграцію з базою даних')}>
           <Plus className="w-4 h-4" /> Додати майстра
         </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {masters.map(master => (
-          <div key={master.id} className="bg-white rounded-2xl shadow-soft p-5 flex gap-4">
-            <img src={master.avatar} alt={master.name} className="w-16 h-16 rounded-2xl object-cover flex-shrink-0" />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-medium text-lumi-text">{master.name}</p>
-                  <p className="text-xs text-lumi-muted mt-0.5">{master.specializations.join(', ')}</p>
+        {localMasters.map(master => (
+          <div key={master.id} className={cn('bg-white rounded-2xl shadow-soft p-5', !master.isActive && 'opacity-60')}>
+            <div className="flex gap-4 mb-3">
+              <img src={master.avatar} alt={master.name} className="w-16 h-16 rounded-2xl object-cover flex-shrink-0" />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-lumi-text">{master.name}</p>
+                    <p className="text-xs text-lumi-muted mt-0.5">{master.experience} р. досвіду · {master.reviewsCount} відгуків</p>
+                  </div>
+                  <span className={cn('badge', master.isActive ? 'badge-confirmed' : 'badge-cancelled')}>
+                    {master.isActive ? 'Активний' : 'Неактивний'}
+                  </span>
                 </div>
-                <div className="flex items-center gap-1 bg-amber-50 rounded-full px-2 py-0.5">
-                  <svg className="w-3 h-3 fill-amber-400" viewBox="0 0 20 20">
-                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                  </svg>
-                  <span className="text-xs font-semibold text-amber-700">{master.rating}</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 mt-3">
-                <span className="text-xs text-lumi-muted">{master.experience} р. досвіду</span>
-                <span className="text-xs text-lumi-muted">·</span>
-                <span className="text-xs text-lumi-muted">{master.reviewsCount} відгуків</span>
-              </div>
-              <div className="flex gap-2 mt-3">
-                <button onClick={() => toast('Редагування (демо)')} className="text-xs text-lumi-rose hover:text-lumi-deeprose font-medium">
-                  Редагувати
-                </button>
-                <button onClick={() => toast('Розклад (демо)')} className="text-xs text-lumi-muted hover:text-lumi-text font-medium">
-                  Розклад
-                </button>
               </div>
             </div>
+
+            {editingId === master.id ? (
+              <div className="space-y-3">
+                <div>
+                  <label className="text-xs text-lumi-muted block mb-1">Спеціалізація (через кому)</label>
+                  <input className="input-field text-sm" value={editSpecs} onChange={e => setEditSpecs(e.target.value)} />
+                </div>
+                <div>
+                  <label className="text-xs text-lumi-muted block mb-1">Біографія</label>
+                  <textarea className="input-field text-sm resize-none" rows={3} value={editBio} onChange={e => setEditBio(e.target.value)} />
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => saveEdit(master.id)} className="btn-primary text-xs py-2">Зберегти</button>
+                  <button onClick={() => setEditingId(null)} className="btn-outline text-xs py-2">Скасувати</button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <p className="text-xs text-lumi-muted line-clamp-2 mb-3">{master.bio}</p>
+                <div className="flex flex-wrap gap-1 mb-3">
+                  {master.specializations.map(s => (
+                    <span key={s} className="text-xs bg-lumi-blush/20 text-lumi-rose rounded-full px-2 py-0.5">{s}</span>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <button onClick={() => startEdit(master)} className="text-xs text-lumi-rose hover:text-lumi-deeprose font-medium">Редагувати біо</button>
+                  <button onClick={() => toggleActive(master.id)} className="text-xs text-lumi-muted hover:text-lumi-text font-medium">
+                    {master.isActive ? 'Деактивувати' : 'Активувати'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============ GALLERY TAB ============
+function GalleryTab() {
+  const [photos, setPhotos] = useState(galleryItemsData.map(g => ({ ...g })));
+
+  const togglePhoto = (id: string) => {
+    setPhotos(prev => prev.filter(p => p.id !== id));
+    toast.success('Фото видалено');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="font-serif font-medium text-lumi-text text-2xl">Галерея</h2>
+        <button className="btn-primary text-sm" onClick={() => toast('Завантаження фото: потребує інтеграцію з хмарою')}>
+          <Plus className="w-4 h-4" /> Завантажити фото
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        {photos.map(photo => (
+          <div key={photo.id} className="group relative bg-white rounded-2xl shadow-soft overflow-hidden">
+            <div className="aspect-square overflow-hidden">
+              <img src={photo.imageUrl} alt={photo.description} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+            </div>
+            <div className="p-3">
+              <span className="text-xs bg-lumi-cream text-lumi-muted rounded-full px-2 py-0.5">{photo.categoryName}</span>
+              <p className="text-xs text-lumi-muted mt-1 truncate">{photo.description}</p>
+            </div>
+            <button
+              onClick={() => togglePhoto(photo.id)}
+              className="absolute top-2 right-2 w-7 h-7 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs font-bold"
+            >
+              ✕
+            </button>
           </div>
         ))}
       </div>
