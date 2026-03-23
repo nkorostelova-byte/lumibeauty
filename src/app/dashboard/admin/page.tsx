@@ -1,12 +1,12 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Calendar, Users, BarChart3, Settings, LogOut, Plus, Search, ChevronRight, Clock } from 'lucide-react';
+import { Calendar, Users, BarChart3, Settings, LogOut, Plus, Search, ChevronRight, Clock, Upload, X, GripVertical, Pencil, Image } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useBookingsStore } from '@/store/bookingsStore';
-import { services, masters, serviceCategories, galleryItems as galleryItemsData } from '@/data/mock';
-import { Image } from 'lucide-react';
+import { useDataStore } from '@/store/dataStore';
+import { serviceCategories } from '@/data/mock';
 import { formatDate, formatPrice, getStatusLabel, getStatusBadgeClass, cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { Booking } from '@/types';
@@ -311,44 +311,36 @@ function BookingsTab({ bookings, searchQuery, setSearchQuery, updateStatus, canc
 
 // ============ SERVICES TAB ============
 function ServicesTab() {
-  type ServiceItem = typeof services[0];
-  const [localServices, setLocalServices] = useState<ServiceItem[]>(services.map(s => ({ ...s })));
+  const { services: storeServices, addService, updateService, toggleServiceActive } = useDataStore();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editData, setEditData] = useState<{ name: string; price: number; duration: number }>({ name: '', price: 0, duration: 0 });
   const [showAddForm, setShowAddForm] = useState(false);
   const [newService, setNewService] = useState({ name: '', price: '', duration: '', categoryId: serviceCategories[0].id, description: '' });
 
-  const startEdit = (s: ServiceItem) => {
+  const startEdit = (s: typeof storeServices[0]) => {
     setEditingId(s.id);
     setEditData({ name: s.name, price: s.price, duration: s.duration });
   };
 
   const saveEdit = (id: string) => {
-    setLocalServices(prev => prev.map(s => s.id === id ? { ...s, ...editData } : s));
+    updateService(id, editData);
     setEditingId(null);
-    toast.success('Послугу оновлено');
+    toast.success('Послугу оновлено — зміни миттєво застосовані на сайті');
   };
 
-  const toggleActive = (id: string) => {
-    setLocalServices(prev => prev.map(s => s.id === id ? { ...s, isActive: !s.isActive } : s));
-    toast.success('Статус змінено');
-  };
-
-  const addService = () => {
+  const handleAddService = () => {
     if (!newService.name || !newService.price) { toast.error('Заповніть назву та ціну'); return; }
-    const added: ServiceItem = {
-      id: `custom-${Date.now()}`,
+    addService({
       categoryId: newService.categoryId,
       name: newService.name,
       description: newService.description,
       duration: parseInt(newService.duration) || 60,
       price: parseInt(newService.price) || 0,
       isActive: true,
-    };
-    setLocalServices(prev => [...prev, added]);
+    });
     setNewService({ name: '', price: '', duration: '', categoryId: serviceCategories[0].id, description: '' });
     setShowAddForm(false);
-    toast.success('Послугу додано');
+    toast.success('Послугу додано — вона вже доступна для бронювання');
   };
 
   return (
@@ -388,14 +380,14 @@ function ServicesTab() {
             </div>
           </div>
           <div className="flex gap-2 mt-4">
-            <button onClick={addService} className="btn-primary text-sm">Додати</button>
+            <button onClick={handleAddService} className="btn-primary text-sm">Додати</button>
             <button onClick={() => setShowAddForm(false)} className="btn-outline text-sm">Скасувати</button>
           </div>
         </div>
       )}
 
       {serviceCategories.map(cat => {
-        const catServices = localServices.filter(s => s.categoryId === cat.id);
+        const catServices = storeServices.filter(s => s.categoryId === cat.id);
         return (
           <div key={cat.id} className="bg-white rounded-2xl shadow-soft overflow-hidden">
             <div className="flex items-center gap-3 p-4 border-b border-lumi-border bg-lumi-milk">
@@ -443,7 +435,7 @@ function ServicesTab() {
                         ) : (
                           <>
                             <button onClick={() => startEdit(s)} className="text-xs text-lumi-rose hover:text-lumi-deeprose font-medium">Редагувати</button>
-                            <button onClick={() => toggleActive(s.id)} className="text-xs text-lumi-muted hover:text-lumi-text font-medium">
+                            <button onClick={() => { toggleServiceActive(s.id); toast.success('Статус змінено'); }} className="text-xs text-lumi-muted hover:text-lumi-text font-medium">
                               {s.isActive ? 'Вимкнути' : 'Увімкнути'}
                             </button>
                           </>
@@ -463,54 +455,122 @@ function ServicesTab() {
 
 // ============ MASTERS TAB ============
 function MastersTab() {
-  type MasterItem = typeof masters[0];
-  const [localMasters, setLocalMasters] = useState<MasterItem[]>(masters.map(m => ({ ...m })));
+  const { masters: storeMasters, updateMaster, toggleMasterActive, updateMasterAvatar } = useDataStore();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBio, setEditBio] = useState('');
   const [editSpecs, setEditSpecs] = useState('');
+  const [editName, setEditName] = useState('');
+  const [editExp, setEditExp] = useState<number>(0);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingFor, setUploadingFor] = useState<string | null>(null);
 
-  const startEdit = (m: MasterItem) => {
+  const startEdit = (m: typeof storeMasters[0]) => {
     setEditingId(m.id);
     setEditBio(m.bio);
     setEditSpecs(m.specializations.join(', '));
+    setEditName(m.name);
+    setEditExp(m.experience);
   };
 
   const saveEdit = (id: string) => {
-    setLocalMasters(prev => prev.map(m => m.id === id
-      ? { ...m, bio: editBio, specializations: editSpecs.split(',').map(s => s.trim()).filter(Boolean) }
-      : m
-    ));
+    updateMaster(id, {
+      bio: editBio,
+      specializations: editSpecs.split(',').map(s => s.trim()).filter(Boolean),
+      name: editName,
+      experience: editExp,
+    });
     setEditingId(null);
-    toast.success('Профіль оновлено');
+    toast.success('Профіль оновлено — зміни миттєво відображені на сайті');
   };
 
-  const toggleActive = (id: string) => {
-    setLocalMasters(prev => prev.map(m => m.id === id ? { ...m, isActive: !m.isActive } : m));
-    toast.success('Статус змінено');
+  const handleAvatarUpload = (masterId: string, file: File) => {
+    if (!file.type.startsWith('image/')) { toast.error('Оберіть файл зображення'); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error('Файл занадто великий (максимум 5 МБ)'); return; }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      // Compress via canvas
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX = 400;
+        let { width, height } = img;
+        if (width > height) { if (width > MAX) { height = Math.round(height * MAX / width); width = MAX; } }
+        else { if (height > MAX) { width = Math.round(width * MAX / height); height = MAX; } }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/webp', 0.85);
+        updateMasterAvatar(masterId, compressed);
+        toast.success('Аватар оновлено — відображається на сайті');
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="font-serif font-medium text-lumi-text text-2xl">Майстри</h2>
-        <button className="btn-primary text-sm" onClick={() => toast('Додавання: потребує інтеграцію з базою даних')}>
+        <button className="btn-outline text-sm" onClick={() => toast('Для додавання майстра зверніться до розробника')}>
           <Plus className="w-4 h-4" /> Додати майстра
         </button>
       </div>
 
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          if (uploadingFor && e.target.files?.[0]) {
+            handleAvatarUpload(uploadingFor, e.target.files[0]);
+          }
+          e.target.value = '';
+        }}
+      />
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {localMasters.map(master => (
+        {storeMasters.map(master => (
           <div key={master.id} className={cn('bg-white rounded-2xl shadow-soft p-5', !master.isActive && 'opacity-60')}>
             <div className="flex gap-4 mb-3">
-              <img src={master.avatar} alt={master.name} className="w-16 h-16 rounded-2xl object-cover flex-shrink-0" />
+              {/* Avatar with upload */}
+              <div className="relative group flex-shrink-0">
+                <img
+                  src={master.avatar}
+                  alt={master.name}
+                  className="w-16 h-16 rounded-2xl object-cover"
+                />
+                <button
+                  onClick={() => { setUploadingFor(master.id); avatarInputRef.current?.click(); }}
+                  className="absolute inset-0 bg-black/50 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  title="Змінити фото"
+                >
+                  <Upload className="w-5 h-5 text-white" />
+                </button>
+              </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-medium text-lumi-text">{master.name}</p>
-                    <p className="text-xs text-lumi-muted mt-0.5">{master.experience} р. досвіду · {master.reviewsCount} відгуків</p>
+                    {editingId === master.id ? (
+                      <input className="input-field text-sm py-1 px-2 mb-1" value={editName} onChange={e => setEditName(e.target.value)} />
+                    ) : (
+                      <p className="font-medium text-lumi-text">{master.name}</p>
+                    )}
+                    {editingId === master.id ? (
+                      <div className="flex items-center gap-1 mt-1">
+                        <input className="input-field text-xs py-1 px-2 w-16" type="number" value={editExp} onChange={e => setEditExp(+e.target.value)} />
+                        <span className="text-xs text-lumi-muted">р. досвіду</span>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-lumi-muted mt-0.5">{master.experience} р. досвіду · {master.reviewsCount} відгуків</p>
+                    )}
                   </div>
-                  <span className={cn('badge', master.isActive ? 'badge-confirmed' : 'badge-cancelled')}>
-                    {master.isActive ? 'Активний' : 'Неактивний'}
+                  <span className={cn('badge flex-shrink-0', master.isActive !== false ? 'badge-confirmed' : 'badge-cancelled')}>
+                    {master.isActive !== false ? 'Активний' : 'Неактивний'}
                   </span>
                 </div>
               </div>
@@ -539,10 +599,15 @@ function MastersTab() {
                     <span key={s} className="text-xs bg-lumi-blush/20 text-lumi-rose rounded-full px-2 py-0.5">{s}</span>
                   ))}
                 </div>
-                <div className="flex gap-2">
-                  <button onClick={() => startEdit(master)} className="text-xs text-lumi-rose hover:text-lumi-deeprose font-medium">Редагувати біо</button>
-                  <button onClick={() => toggleActive(master.id)} className="text-xs text-lumi-muted hover:text-lumi-text font-medium">
-                    {master.isActive ? 'Деактивувати' : 'Активувати'}
+                <div className="flex gap-2 flex-wrap">
+                  <button onClick={() => startEdit(master)} className="text-xs text-lumi-rose hover:text-lumi-deeprose font-medium">
+                    <Pencil className="w-3 h-3 inline mr-1" />Редагувати
+                  </button>
+                  <button onClick={() => { setUploadingFor(master.id); avatarInputRef.current?.click(); }} className="text-xs text-blue-500 hover:text-blue-700 font-medium">
+                    <Upload className="w-3 h-3 inline mr-1" />Фото
+                  </button>
+                  <button onClick={() => { toggleMasterActive(master.id); toast.success('Статус змінено'); }} className="text-xs text-lumi-muted hover:text-lumi-text font-medium">
+                    {master.isActive !== false ? 'Деактивувати' : 'Активувати'}
                   </button>
                 </div>
               </div>
@@ -556,41 +621,269 @@ function MastersTab() {
 
 // ============ GALLERY TAB ============
 function GalleryTab() {
-  const [photos, setPhotos] = useState(galleryItemsData.map(g => ({ ...g })));
+  const { gallery, addGalleryItem, removeGalleryItem, updateGalleryItem, reorderGallery } = useDataStore();
+  const { masters: storeMasters } = useDataStore();
+  const [showUpload, setShowUpload] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDesc, setEditDesc] = useState('');
+  const [editMaster, setEditMaster] = useState('');
+  const [dragOver, setDragOver] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const togglePhoto = (id: string) => {
-    setPhotos(prev => prev.filter(p => p.id !== id));
-    toast.success('Фото видалено');
+  // New photo form
+  const [newPhoto, setNewPhoto] = useState({
+    imageDataUrl: '',
+    description: '',
+    masterName: '',
+    categoryId: serviceCategories[0].id,
+  });
+
+  const processImageFile = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      if (!file.type.startsWith('image/')) { reject('Не є зображенням'); return; }
+      if (file.size > 10 * 1024 * 1024) { reject('Файл занадто великий (максимум 10 МБ)'); return; }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target?.result as string;
+        const img = new window.Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX = 1200;
+          let { width, height } = img;
+          if (width > MAX || height > MAX) {
+            if (width > height) { height = Math.round(height * MAX / width); width = MAX; }
+            else { width = Math.round(width * MAX / height); height = MAX; }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/webp', 0.85));
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleFileSelect = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    try {
+      const dataUrl = await processImageFile(files[0]);
+      setNewPhoto(p => ({ ...p, imageDataUrl: dataUrl }));
+    } catch (err) {
+      toast.error(typeof err === 'string' ? err : 'Помилка обробки файлу');
+    }
+  };
+
+  const handleDropZone = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    await handleFileSelect(e.dataTransfer.files);
+  };
+
+  const handleAddPhoto = () => {
+    if (!newPhoto.imageDataUrl) { toast.error('Оберіть фото'); return; }
+    const cat = serviceCategories.find(c => c.id === newPhoto.categoryId)!;
+    addGalleryItem({
+      imageUrl: newPhoto.imageDataUrl,
+      categoryId: newPhoto.categoryId,
+      categoryName: cat.name,
+      masterName: newPhoto.masterName || undefined,
+      description: newPhoto.description,
+    });
+    setNewPhoto({ imageDataUrl: '', description: '', masterName: '', categoryId: serviceCategories[0].id });
+    setShowUpload(false);
+    toast.success('Фото додано до галереї — миттєво видно на сайті');
+  };
+
+  // Drag-drop reordering
+  const handleDragStart = (id: string) => setDragId(id);
+  const handleDragEnd = () => {
+    if (dragId && dragOverId && dragId !== dragOverId) {
+      const items = [...gallery];
+      const fromIdx = items.findIndex(g => g.id === dragId);
+      const toIdx = items.findIndex(g => g.id === dragOverId);
+      const [moved] = items.splice(fromIdx, 1);
+      items.splice(toIdx, 0, moved);
+      reorderGallery(items);
+    }
+    setDragId(null);
+    setDragOverId(null);
   };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-serif font-medium text-lumi-text text-2xl">Галерея</h2>
-        <button className="btn-primary text-sm" onClick={() => toast('Завантаження фото: потребує інтеграцію з хмарою')}>
-          <Plus className="w-4 h-4" /> Завантажити фото
+        <h2 className="font-serif font-medium text-lumi-text text-2xl">Галерея ({gallery.length} фото)</h2>
+        <button className="btn-primary text-sm" onClick={() => setShowUpload(!showUpload)}>
+          <Upload className="w-4 h-4" /> Завантажити фото
         </button>
       </div>
 
+      {/* Upload form */}
+      {showUpload && (
+        <div className="bg-white rounded-2xl shadow-soft p-5 border-2 border-lumi-blush">
+          <h3 className="font-medium text-lumi-text mb-4 flex items-center gap-2">
+            <Upload className="w-4 h-4 text-lumi-rose" /> Нове фото
+          </h3>
+
+          {/* Drop zone */}
+          {!newPhoto.imageDataUrl ? (
+            <div
+              className={cn(
+                'border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-colors mb-4',
+                dragOver ? 'border-lumi-rose bg-lumi-blush/20' : 'border-lumi-border hover:border-lumi-rose hover:bg-lumi-milk'
+              )}
+              onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDropZone}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Image className="w-8 h-8 text-lumi-muted mx-auto mb-2" />
+              <p className="text-lumi-muted text-sm">Перетягніть фото або <span className="text-lumi-rose font-medium">оберіть файл</span></p>
+              <p className="text-xs text-lumi-muted mt-1">JPEG, PNG, WebP · Максимум 10 МБ · Автоматично стиснеться</p>
+            </div>
+          ) : (
+            <div className="relative mb-4 inline-block">
+              <img src={newPhoto.imageDataUrl} alt="preview" className="w-40 h-40 object-cover rounded-2xl" />
+              <button
+                onClick={() => setNewPhoto(p => ({ ...p, imageDataUrl: '' }))}
+                className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-xs"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={e => handleFileSelect(e.target.files)} />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <div>
+              <label className="text-xs text-lumi-muted block mb-1">Категорія</label>
+              <select className="input-field" value={newPhoto.categoryId} onChange={e => setNewPhoto(p => ({ ...p, categoryId: e.target.value }))}>
+                {serviceCategories.map(c => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs text-lumi-muted block mb-1">Майстер</label>
+              <select className="input-field" value={newPhoto.masterName} onChange={e => setNewPhoto(p => ({ ...p, masterName: e.target.value }))}>
+                <option value="">— Оберіть майстра —</option>
+                {storeMasters.filter(m => m.isActive !== false).map(m => (
+                  <option key={m.id} value={m.name}>{m.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs text-lumi-muted block mb-1">Опис фото</label>
+              <input
+                className="input-field"
+                placeholder="Наприклад: Французький манікюр з nail-art"
+                value={newPhoto.description}
+                onChange={e => setNewPhoto(p => ({ ...p, description: e.target.value }))}
+              />
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <button onClick={handleAddPhoto} className="btn-primary text-sm">Опублікувати</button>
+            <button onClick={() => { setShowUpload(false); setNewPhoto({ imageDataUrl: '', description: '', masterName: '', categoryId: serviceCategories[0].id }); }} className="btn-outline text-sm">Скасувати</button>
+          </div>
+        </div>
+      )}
+
+      <p className="text-xs text-lumi-muted">Перетягніть картки для зміни порядку в галереї</p>
+
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {photos.map(photo => (
-          <div key={photo.id} className="group relative bg-white rounded-2xl shadow-soft overflow-hidden">
+        {gallery.map(photo => (
+          <div
+            key={photo.id}
+            draggable
+            onDragStart={() => handleDragStart(photo.id)}
+            onDragOver={e => { e.preventDefault(); setDragOverId(photo.id); }}
+            onDragEnd={handleDragEnd}
+            className={cn(
+              'group relative bg-white rounded-2xl shadow-soft overflow-hidden cursor-grab active:cursor-grabbing transition-all',
+              dragOverId === photo.id && dragId !== photo.id && 'ring-2 ring-lumi-rose'
+            )}
+          >
+            <div className="absolute top-2 left-2 z-10 w-6 h-6 bg-white/80 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <GripVertical className="w-3 h-3 text-lumi-muted" />
+            </div>
+
             <div className="aspect-square overflow-hidden">
               <img src={photo.imageUrl} alt={photo.description} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
             </div>
+
             <div className="p-3">
-              <span className="text-xs bg-lumi-cream text-lumi-muted rounded-full px-2 py-0.5">{photo.categoryName}</span>
-              <p className="text-xs text-lumi-muted mt-1 truncate">{photo.description}</p>
+              {editingId === photo.id ? (
+                <div className="space-y-2">
+                  <input
+                    className="input-field text-xs py-1 px-2"
+                    value={editDesc}
+                    onChange={e => setEditDesc(e.target.value)}
+                    placeholder="Опис..."
+                    autoFocus
+                  />
+                  <select
+                    className="input-field text-xs py-1 px-2"
+                    value={editMaster}
+                    onChange={e => setEditMaster(e.target.value)}
+                  >
+                    <option value="">— Майстер —</option>
+                    {storeMasters.filter(m => m.isActive !== false).map(m => (
+                      <option key={m.id} value={m.name}>{m.name}</option>
+                    ))}
+                  </select>
+                  <div className="flex gap-1">
+                    <button
+                      onClick={() => {
+                        updateGalleryItem(photo.id, { description: editDesc, masterName: editMaster || undefined });
+                        setEditingId(null);
+                        toast.success('Опис оновлено');
+                      }}
+                      className="text-xs text-emerald-600 font-medium"
+                    >Зберегти</button>
+                    <button onClick={() => setEditingId(null)} className="text-xs text-lumi-muted font-medium">✕</button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <span className="text-xs bg-lumi-cream text-lumi-muted rounded-full px-2 py-0.5">{photo.categoryName}</span>
+                  <p className="text-xs text-lumi-muted mt-1 truncate">{photo.description || '—'}</p>
+                  {photo.masterName && <p className="text-xs text-lumi-rose mt-0.5 truncate">👩‍🎨 {photo.masterName}</p>}
+                </>
+              )}
             </div>
-            <button
-              onClick={() => togglePhoto(photo.id)}
-              className="absolute top-2 right-2 w-7 h-7 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs font-bold"
-            >
-              ✕
-            </button>
+
+            {editingId !== photo.id && (
+              <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  onClick={() => { setEditingId(photo.id); setEditDesc(photo.description || ''); setEditMaster(photo.masterName || ''); }}
+                  className="w-7 h-7 bg-white text-lumi-rose rounded-full flex items-center justify-center shadow-soft text-xs"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => { removeGalleryItem(photo.id); toast.success('Фото видалено'); }}
+                  className="w-7 h-7 bg-red-500 text-white rounded-full flex items-center justify-center text-xs"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
           </div>
         ))}
       </div>
+
+      {gallery.length === 0 && (
+        <div className="text-center py-16 text-lumi-muted">
+          <Image className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p>Галерея порожня. Завантажте перше фото!</p>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,12 +2,13 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ChevronRight, X, ChevronLeft, ChevronRight as ChevronRightIcon } from 'lucide-react';
-import { galleryItems, serviceCategories } from '@/data/mock';
+import { serviceCategories } from '@/data/mock';
+import { useDataStore, type DataGalleryItem } from '@/store/dataStore';
 import { cn } from '@/lib/utils';
 
 // ============ LIGHTBOX ============
 function Lightbox({ items, index, onClose, onPrev, onNext }: {
-  items: typeof galleryItems;
+  items: DataGalleryItem[];
   index: number;
   onClose: () => void;
   onPrev: () => void;
@@ -83,7 +84,9 @@ function Lightbox({ items, index, onClose, onPrev, onNext }: {
 
 // ============ GALLERY PAGE ============
 export default function GalleryPage() {
+  const galleryItems = useDataStore(s => s.gallery);
   const [activeFilter, setActiveFilter] = useState<string>('all');
+  const [activeMasterFilter, setActiveMasterFilter] = useState<string>('all');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const filters = [
@@ -91,9 +94,14 @@ export default function GalleryPage() {
     ...serviceCategories.map(c => ({ id: c.id, label: c.name })),
   ];
 
-  const filtered = activeFilter === 'all'
-    ? galleryItems
-    : galleryItems.filter(g => g.categoryId === activeFilter);
+  // Collect unique masters from gallery items
+  const galMasters = Array.from(
+    new Set(galleryItems.map(g => g.masterName).filter(Boolean))
+  );
+
+  const filtered = galleryItems
+    .filter(g => activeFilter === 'all' || g.categoryId === activeFilter)
+    .filter(g => activeMasterFilter === 'all' || g.masterName === activeMasterFilter);
 
   const openLightbox = (idx: number) => setLightboxIndex(idx);
   const closeLightbox = () => setLightboxIndex(null);
@@ -115,8 +123,8 @@ export default function GalleryPage() {
       </div>
 
       <div className="page-container py-8">
-        {/* Filters */}
-        <div className="flex flex-wrap gap-2 mb-8">
+        {/* Category Filters */}
+        <div className="flex flex-wrap gap-2 mb-3">
           {filters.map((f) => (
             <button
               key={f.id}
@@ -132,6 +140,37 @@ export default function GalleryPage() {
             </button>
           ))}
         </div>
+
+        {/* Master Filters */}
+        {galMasters.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-8">
+            <button
+              onClick={() => setActiveMasterFilter('all')}
+              className={cn(
+                'px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200',
+                activeMasterFilter === 'all'
+                  ? 'bg-lumi-text text-white'
+                  : 'bg-white text-lumi-muted hover:bg-lumi-cream hover:text-lumi-text shadow-soft'
+              )}
+            >
+              👩‍🎨 Всі майстри
+            </button>
+            {galMasters.map(masterName => (
+              <button
+                key={masterName}
+                onClick={() => setActiveMasterFilter(masterName!)}
+                className={cn(
+                  'px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200',
+                  activeMasterFilter === masterName
+                    ? 'bg-lumi-text text-white'
+                    : 'bg-white text-lumi-muted hover:bg-lumi-cream hover:text-lumi-text shadow-soft'
+                )}
+              >
+                {masterName}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Gallery Grid with captions always visible below */}
         <div className="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4">

@@ -1,13 +1,15 @@
 'use client';
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, ArrowLeft, Check } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import toast from 'react-hot-toast';
 
-export default function RegisterPage() {
+function RegisterPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get('redirect') || '/';
   const { register, isLoading, error, clearError } = useAuthStore();
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirmPassword: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -29,7 +31,7 @@ export default function RegisterPage() {
     const success = await register(form.name, form.email, form.phone, form.password);
     if (success) {
       toast.success('Реєстрацію успішно завершено!');
-      router.push('/');
+      router.push(redirectTo);
     }
   };
 
@@ -63,7 +65,7 @@ export default function RegisterPage() {
           <h1 className="text-2xl font-serif font-medium text-lumi-text mb-2">Створити акаунт</h1>
           <p className="text-lumi-muted text-sm mb-8">
             Вже є акаунт?{' '}
-            <Link href="/auth/login" className="text-lumi-rose hover:text-lumi-deeprose font-medium">
+            <Link href={`/auth/login${redirectTo !== '/' ? `?redirect=${redirectTo}` : ''}`} className="text-lumi-rose hover:text-lumi-deeprose font-medium">
               Увійти
             </Link>
           </p>
@@ -190,5 +192,13 @@ export default function RegisterPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-lumi-milk" />}>
+      <RegisterPageInner />
+    </Suspense>
   );
 }

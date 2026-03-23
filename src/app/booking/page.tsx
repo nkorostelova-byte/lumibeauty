@@ -8,6 +8,7 @@ import { useBookingStore } from '@/store/bookingStore';
 import { useBookingsStore } from '@/store/bookingsStore';
 import { useAuthStore } from '@/store/authStore';
 import { useNotificationsStore } from '@/store/notificationsStore';
+import { useDataStore } from '@/store/dataStore';
 import { serviceCategories, services, masters, mockBookings, generateTimeSlots } from '@/data/mock';
 import { formatPrice, formatDuration, formatDate, cn, generateCalendarDays, MONTHS_UK, WEEKDAYS_UK, isDateInPast, isToday } from '@/lib/utils';
 import type { Service, ServiceCategory, Master } from '@/types';
@@ -119,9 +120,10 @@ function BookingSummary() {
 function Step1({ onNext }: { onNext: () => void }) {
   const [activeCategory, setActiveCategory] = useState<string>(serviceCategories[0].id);
   const { setService } = useBookingStore();
+  const allServices = useDataStore(s => s.services);
 
   const currentCategory = serviceCategories.find(c => c.id === activeCategory)!;
-  const filteredServices = services.filter(s => s.categoryId === activeCategory && s.isActive);
+  const filteredServices = allServices.filter(s => s.categoryId === activeCategory && s.isActive);
 
   const handleSelect = (service: Service) => {
     setService(service, currentCategory);
@@ -180,8 +182,10 @@ function Step1({ onNext }: { onNext: () => void }) {
 // ============ STEP 2: SELECT MASTER ============
 function Step2({ onNext }: { onNext: () => void }) {
   const { selectedCategory, setMaster } = useBookingStore();
+  const allMasters = useDataStore(s => s.masters);
 
-  const availableMasters = masters.filter(m => {
+  const availableMasters = allMasters.filter(m => {
+    if (m.isActive === false) return false;
     if (!selectedCategory) return true;
     return m.specializations.includes(selectedCategory.name);
   });
@@ -374,7 +378,7 @@ function Step5({ onConfirm }: { onConfirm: () => void }) {
   const store = useBookingStore();
   const { user } = useAuthStore();
 
-  // Use useEffect to populate from user only once on mount — prevents cross-user autofill
+  // All fields start empty — user fills them manually to prevent cross-user autofill
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -382,27 +386,6 @@ function Step5({ onConfirm }: { onConfirm: () => void }) {
   const [agreed, setAgreed] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [phoneError, setPhoneError] = useState('');
-  const [mounted, setMounted] = useState(false);
-
-  // Populate fields from current user only after mount
-  useState(() => {
-    // This runs synchronously as initial state is computed — safe
-  });
-
-  // useEffect to set user data once component mounts (avoids hydration mismatch)
-  const [userLoaded, setUserLoaded] = useState(false);
-  if (!userLoaded && typeof window !== 'undefined') {
-    // safe client-only initialization
-  }
-
-  // Proper effect-based initialization
-  const [initialized, setInitialized] = useState(false);
-
-  // Reset fields whenever this step mounts fresh
-  // We intentionally DON'T pre-fill phone from user to avoid cross-user confusion
-  // Only pre-fill name and email from currently logged-in user
-  const initName = typeof window !== 'undefined' ? (user?.name || '') : '';
-  const initEmail = typeof window !== 'undefined' ? (user?.email || '') : '';
 
   const handleEmailChange = (val: string) => {
     setEmail(val);
@@ -687,6 +670,31 @@ export default function BookingPage() {
   // After mount: check role restrictions
   if (mounted && user && (user.role === 'admin' || user.role === 'master')) {
     return <RoleBlockedPage role={user.role} />;
+  }
+
+  // Require login — show login prompt if not authenticated
+  if (mounted && !user) {
+    return (
+      <div className="bg-lumi-milk min-h-screen flex items-center justify-center p-8">
+        <div className="text-center max-w-md bg-white rounded-3xl shadow-soft p-10">
+          <div className="text-5xl mb-6">🔐</div>
+          <h2 className="font-serif text-2xl font-medium text-lumi-text mb-3">
+            Увійдіть, щоб записатися
+          </h2>
+          <p className="text-lumi-muted mb-6">
+            Для онлайн-запису необхідно увійти до свого акаунту або зареєструватися.
+          </p>
+          <div className="flex flex-col gap-3">
+            <Link href={`/auth/login?redirect=/booking`} className="btn-primary justify-center py-3">
+              Увійти
+            </Link>
+            <Link href={`/auth/register?redirect=/booking`} className="btn-outline justify-center py-3">
+              Зареєструватися
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

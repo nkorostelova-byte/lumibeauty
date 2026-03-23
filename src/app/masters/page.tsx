@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { ChevronRight, Star, Award, Clock, X, Calendar, BookOpen, CheckCircle } from 'lucide-react';
-import { masters, serviceCategories } from '@/data/mock';
+import { serviceCategories } from '@/data/mock';
+import { useDataStore } from '@/store/dataStore';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import type { Master } from '@/types';
@@ -72,7 +73,7 @@ function MasterModal({ master, onClose }: { master: Master; onClose: () => void 
       onClick={onClose}
     >
       <div
-        className="relative bg-white rounded-3xl shadow-hover w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+        className="relative bg-white rounded-3xl shadow-hover w-full max-w-3xl max-h-[90vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
         {/* Close button */}
@@ -83,44 +84,56 @@ function MasterModal({ master, onClose }: { master: Master; onClose: () => void 
           <X className="w-4 h-4 text-lumi-muted" />
         </button>
 
-        {/* Hero */}
-        <div className="relative h-48 overflow-hidden rounded-t-3xl">
-          <img src={master.avatar} alt={master.name} className="w-full h-full object-cover object-top" />
-          <div className="absolute inset-0 bg-gradient-to-t from-lumi-text/70 to-transparent" />
-          <div className="absolute bottom-4 left-6 right-14 text-white">
-            <h2 className="font-serif font-semibold text-2xl leading-tight">{master.name}</h2>
-            <div className="flex flex-wrap gap-1.5 mt-1.5">
-              {master.specializations.map(s => (
-                <span key={s} className="text-xs bg-white/20 backdrop-blur-sm rounded-full px-2.5 py-0.5">{s}</span>
-              ))}
+        {/* Layout: photo left + info right on md+ */}
+        <div className="flex flex-col md:flex-row">
+          {/* Photo sidebar */}
+          <div className="md:w-56 lg:w-64 flex-shrink-0">
+            <div className="relative h-56 md:h-full md:min-h-[420px] overflow-hidden rounded-t-3xl md:rounded-l-3xl md:rounded-tr-none">
+              <img src={master.avatar} alt={master.name} className="w-full h-full object-cover object-top" />
+              <div className="absolute inset-0 bg-gradient-to-t from-lumi-text/60 to-transparent" />
+              {/* Name overlay on mobile */}
+              <div className="md:hidden absolute bottom-4 left-4 right-12 text-white">
+                <h2 className="font-serif font-semibold text-xl leading-tight">{master.name}</h2>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Stats row */}
-        <div className="grid grid-cols-3 gap-4 px-6 py-4 border-b border-lumi-border bg-lumi-milk/50">
-          <div className="text-center">
-            <div className="flex items-center justify-center gap-1 mb-0.5">
-              <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-              <span className="font-bold text-lumi-text">{master.rating}</span>
+          {/* Right content */}
+          <div className="flex-1 min-w-0">
+            {/* Header */}
+            <div className="hidden md:block px-6 pt-6 pb-4 border-b border-lumi-border">
+              <h2 className="font-serif font-semibold text-2xl text-lumi-text leading-tight">{master.name}</h2>
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {master.specializations.map(s => (
+                  <span key={s} className="text-xs bg-lumi-blush/20 text-lumi-rose rounded-full px-2.5 py-0.5">{s}</span>
+                ))}
+              </div>
             </div>
-            <p className="text-xs text-lumi-muted">{master.reviewsCount} відгуків</p>
-          </div>
-          <div className="text-center">
-            <div className="flex items-center justify-center gap-1 mb-0.5">
-              <Award className="w-4 h-4 text-lumi-rose" />
-              <span className="font-bold text-lumi-text">{master.experience} р.</span>
+
+            {/* Stats row */}
+            <div className="grid grid-cols-3 gap-4 px-6 py-4 border-b border-lumi-border bg-lumi-milk/50">
+              <div className="text-center">
+                <div className="flex items-center justify-center gap-1 mb-0.5">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  <span className="font-bold text-lumi-text">{master.rating}</span>
+                </div>
+                <p className="text-xs text-lumi-muted">{master.reviewsCount} відгуків</p>
+              </div>
+              <div className="text-center">
+                <div className="flex items-center justify-center gap-1 mb-0.5">
+                  <Award className="w-4 h-4 text-lumi-rose" />
+                  <span className="font-bold text-lumi-text">{master.experience} р.</span>
+                </div>
+                <p className="text-xs text-lumi-muted">досвіду</p>
+              </div>
+              <div className="text-center">
+                <div className="flex items-center justify-center gap-1 mb-0.5">
+                  <Clock className="w-4 h-4 text-lumi-rose" />
+                  <span className="font-bold text-lumi-text text-sm">{master.workingHours.start}–{master.workingHours.end}</span>
+                </div>
+                <p className="text-xs text-lumi-muted">{workDaysLabel}</p>
+              </div>
             </div>
-            <p className="text-xs text-lumi-muted">досвіду</p>
-          </div>
-          <div className="text-center">
-            <div className="flex items-center justify-center gap-1 mb-0.5">
-              <Clock className="w-4 h-4 text-lumi-rose" />
-              <span className="font-bold text-lumi-text text-sm">{master.workingHours.start}–{master.workingHours.end}</span>
-            </div>
-            <p className="text-xs text-lumi-muted">{workDaysLabel}</p>
-          </div>
-        </div>
 
         <div className="p-6 space-y-6">
           {/* Bio / Specialization */}
@@ -201,6 +214,8 @@ function MasterModal({ master, onClose }: { master: Master; onClose: () => void 
             Записатись до {master.name.split(' ')[0]}
           </Link>
         </div>
+          </div>{/* end right content */}
+        </div>{/* end flex row */}
       </div>
     </div>
   );
@@ -211,7 +226,7 @@ function MasterCard({ master, onClick }: { master: Master; onClick: () => void }
   return (
     <div className="card-hover overflow-hidden group cursor-pointer" onClick={onClick}>
       {/* Photo */}
-      <div className="relative aspect-[4/5] overflow-hidden">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-t-3xl">
         <img
           src={master.avatar}
           alt={master.name}
@@ -300,6 +315,8 @@ function MasterCard({ master, onClick }: { master: Master; onClick: () => void }
 
 // ============ MASTERS PAGE ============
 export default function MastersPage() {
+  const allMasters = useDataStore(s => s.masters);
+  const activeMasters = allMasters.filter(m => m.isActive !== false);
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [selectedMaster, setSelectedMaster] = useState<Master | null>(null);
 
@@ -309,8 +326,8 @@ export default function MastersPage() {
   ];
 
   const filteredMasters = activeFilter === 'all'
-    ? masters
-    : masters.filter(m =>
+    ? activeMasters
+    : activeMasters.filter(m =>
         m.specializations.some(s =>
           serviceCategories.find(c => c.id === activeFilter)?.name === s
         )

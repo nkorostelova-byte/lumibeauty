@@ -200,44 +200,46 @@ export default function ReviewsPage() {
       <div className="page-container py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Sidebar: Summary + Form */}
-          <div className="lg:col-span-1 space-y-6">
-            {/* Summary */}
-            <div className="bg-white rounded-3xl shadow-soft p-6 sticky top-24">
-              <h3 className="font-serif font-medium text-lumi-text text-xl mb-6">Загальна оцінка</h3>
+          <div className="lg:col-span-1">
+            <div className="lg:sticky lg:top-24 space-y-6">
+              {/* Summary */}
+              <div className="bg-white rounded-3xl shadow-soft p-6">
+                <h3 className="font-serif font-medium text-lumi-text text-xl mb-6">Загальна оцінка</h3>
 
-              <div className="flex flex-col items-center gap-3 mb-6 pb-6 border-b border-lumi-border">
-                <p className="text-6xl font-serif font-bold text-lumi-text">{avgRating.toFixed(1)}</p>
-                <StarRating rating={Math.round(avgRating)} />
-                <p className="text-sm text-lumi-muted">На основі {allReviews.length} відгуків</p>
-              </div>
+                <div className="flex flex-col items-center gap-3 mb-6 pb-6 border-b border-lumi-border">
+                  <p className="text-6xl font-serif font-bold text-lumi-text">{avgRating.toFixed(1)}</p>
+                  <StarRating rating={Math.round(avgRating)} />
+                  <p className="text-sm text-lumi-muted">На основі {allReviews.length} відгуків</p>
+                </div>
 
-              <div className="space-y-2.5">
-                {ratingCounts.map(({ rating, count, pct }) => (
-                  <div key={rating} className="flex items-center gap-3">
-                    <span className="text-sm text-lumi-muted w-4 text-right">{rating}</span>
-                    <svg className="w-3.5 h-3.5 fill-amber-400 flex-shrink-0" viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                    <div className="flex-1 bg-lumi-cream rounded-full h-2 overflow-hidden">
-                      <div
-                        className="h-full bg-amber-400 rounded-full transition-all duration-700"
-                        style={{ width: `${pct}%` }}
-                      />
+                <div className="space-y-2.5">
+                  {ratingCounts.map(({ rating, count, pct }) => (
+                    <div key={rating} className="flex items-center gap-3">
+                      <span className="text-sm text-lumi-muted w-4 text-right">{rating}</span>
+                      <svg className="w-3.5 h-3.5 fill-amber-400 flex-shrink-0" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                      <div className="flex-1 bg-lumi-cream rounded-full h-2 overflow-hidden">
+                        <div
+                          className="h-full bg-amber-400 rounded-full transition-all duration-700"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-sm text-lumi-muted w-6">{count}</span>
                     </div>
-                    <span className="text-sm text-lumi-muted w-6">{count}</span>
-                  </div>
-                ))}
+                  ))}
+                </div>
+
+                <div className="mt-6 pt-6 border-t border-lumi-border">
+                  <Link href="/booking" className="btn-primary w-full justify-center">
+                    Записатись
+                  </Link>
+                </div>
               </div>
 
-              <div className="mt-6 pt-6 border-t border-lumi-border">
-                <Link href="/booking" className="btn-primary w-full justify-center">
-                  Записатись
-                </Link>
-              </div>
+              {/* Review Form */}
+              <ReviewForm onSubmit={handleNewReview} />
             </div>
-
-            {/* Review Form */}
-            <ReviewForm onSubmit={handleNewReview} />
           </div>
 
           {/* Reviews list */}

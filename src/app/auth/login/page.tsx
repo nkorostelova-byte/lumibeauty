@@ -1,13 +1,15 @@
 'use client';
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import toast from 'react-hot-toast';
 
-export default function LoginPage() {
+function LoginPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get('redirect') || '/';
   const { login, isLoading, error, clearError } = useAuthStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,7 +21,7 @@ export default function LoginPage() {
     const success = await login(email, password);
     if (success) {
       toast.success('Вхід виконано успішно!');
-      router.push('/');
+      router.push(redirectTo);
     }
   };
 
@@ -58,7 +60,7 @@ export default function LoginPage() {
           <h1 className="text-2xl font-serif font-medium text-lumi-text mb-2">Вхід до кабінету</h1>
           <p className="text-lumi-muted text-sm mb-8">
             Немає акаунту?{' '}
-            <Link href="/auth/register" className="text-lumi-rose hover:text-lumi-deeprose font-medium">
+            <Link href={`/auth/register${redirectTo !== '/' ? `?redirect=${redirectTo}` : ''}`} className="text-lumi-rose hover:text-lumi-deeprose font-medium">
               Зареєструватись
             </Link>
           </p>
@@ -139,5 +141,13 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-lumi-milk" />}>
+      <LoginPageInner />
+    </Suspense>
   );
 }

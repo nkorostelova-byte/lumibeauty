@@ -330,3 +330,52 @@
 .dark .hover\:bg-lumi-cream:hover { background-color: #2a1f26 !important; }
 .dark .bg-lumi-text { background-color: #0f0a0d !important; }
 .dark header { background-color: rgba(26, 16, 23, 0.95) !important; }
+
+/* ===== MOBILE RESPONSIVE HELPERS ===== */
+@media (max-width: 640px) {
+  .page-container {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .section-title {
+    font-size: 1.75rem;
+    line-height: 1.2;
+  }
+
+  /* Admin table scrollable on mobile */
+  .admin-table {
+    min-width: 600px;
+  }
+
+  /* Time slots – 3 columns on mobile */
+  .time-slot {
+    padding: 0.5rem;
+    font-size: 0.75rem;
+  }
+}
+
+/* Ensure master avatar stays rounded in MasterCard on hover */
+.card-hover img.object-cover {
+  border-radius: inherit;
+}
+
+/* Animate slide-up */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.4s ease-out;
+}
+
+/* Float animation */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
