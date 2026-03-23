@@ -179,7 +179,10 @@ export default function Header() {
                 </Link>
               )}
 
-              <Link href="/booking" className="btn-primary">
+              <Link
+                href={currentUser ? '/booking' : '/auth/login?redirect=/booking'}
+                className="btn-primary"
+              >
                 Записатись
               </Link>
             </div>
@@ -234,7 +237,10 @@ export default function Header() {
                     Увійти
                   </Link>
                 )}
-                <Link href="/booking" className="btn-primary w-full justify-center">
+                <Link
+                  href={currentUser ? '/booking' : '/auth/login?redirect=/booking'}
+                  className="btn-primary w-full justify-center"
+                >
                   Записатись
                 </Link>
               </div>
