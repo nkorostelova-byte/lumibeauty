@@ -1,0 +1,255 @@
+.hero {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-milk);
+}
+
+.heroGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3rem;
+  align-items: center;
+  min-height: calc(100vh - 5rem);
+  padding: 3rem 0;
+}
+
+@media (min-width: 1024px) {
+  .heroGrid {
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem;
+    padding: 5rem 0;
+  }
+}
+
+.heroLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.heroImageWrap {
+  position: relative;
+  border-radius: 3rem;
+  overflow: hidden;
+  aspect-ratio: 4/5;
+  box-shadow: var(--shadow-hover);
+}
+
+.heroImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heroImageOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(44, 32, 32, 0.1), transparent);
+}
+
+.heroRight {
+  position: relative;
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .heroRight {
+    display: block;
+  }
+}
+
+.heroBgDecor {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 50%;
+  height: 100%;
+  z-index: -10;
+  background: linear-gradient(to left, rgba(245, 235, 230, 0.5), transparent);
+  pointer-events: none;
+}
+
+.statsSection {
+  background: white;
+  padding: 3rem 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .statsGrid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.statCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+  padding: 1rem;
+}
+
+.statIconWrap {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1rem;
+  background-color: rgba(232, 165, 165, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reviewCard {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+
+.reviewCardFooter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.reviewAvatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  object-fit: cover;
+}
+
+.reviewAvatarFallback {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  background-color: var(--color-cream);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-rose);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.ctaSection {
+  position: relative;
+  background: linear-gradient(135deg, var(--color-text) 0%, var(--color-text) 70%, rgba(232, 165, 165, 0.3) 100%);
+  border-radius: 3rem;
+  overflow: hidden;
+  padding: 2.5rem;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .ctaSection {
+    padding: 4rem;
+  }
+}
+
+.ctaDecorTop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 16rem;
+  height: 16rem;
+  border-radius: 9999px;
+  background-color: rgba(232, 165, 165, 0.1);
+  filter: blur(3rem);
+}
+
+.ctaDecorBottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 9999px;
+  background-color: rgba(240, 210, 200, 0.1);
+  filter: blur(3rem);
+}
+
+.ctaContent {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  max-width: 42rem;
+  margin: 0 auto;
+}
+
+.nextBookingCard {
+  position: absolute;
+  left: -2rem;
+  top: 25%;
+  border-radius: 1rem;
+  padding: 1rem;
+  box-shadow: var(--shadow-card);
+  animation: float 3s ease-in-out infinite;
+}
+
+.ratingCard {
+  position: absolute;
+  right: -1.5rem;
+  bottom: 25%;
+  border-radius: 1rem;
+  padding: 1rem;
+  box-shadow: var(--shadow-card);
+}
+
+.dotDecorTop {
+  position: absolute;
+  z-index: -10;
+  top: 2.5rem;
+  right: 2.5rem;
+  width: 8rem;
+  height: 8rem;
+  border-radius: 9999px;
+  background-color: rgba(232, 165, 165, 0.3);
+  filter: blur(3rem);
+}
+
+.dotDecorBottom {
+  position: absolute;
+  z-index: -10;
+  bottom: 2.5rem;
+  left: 2.5rem;
+  width: 10rem;
+  height: 10rem;
+  border-radius: 9999px;
+  background-color: rgba(230, 215, 200, 0.4);
+  filter: blur(3rem);
+}
+
+.trustAvatars {
+  display: flex;
+  margin-left: -0.5rem;
+}
+
+.trustAvatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 9999px;
+  border: 2px solid white;
+  overflow: hidden;
+  background-color: var(--color-nude);
+  margin-left: -0.5rem;
+}
+
+.trustAvatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

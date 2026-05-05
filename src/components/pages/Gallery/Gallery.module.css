@@ -1,0 +1,262 @@
+.pageWrap {
+  background-color: var(--color-milk, #faf8f6);
+  min-height: 100vh;
+}
+
+.pageHeader {
+  background: white;
+  border-bottom: 1px solid var(--color-border, #f0ebe6);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-muted, #9a8a82);
+  margin-bottom: 1rem;
+}
+
+.filtersRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.masterFiltersRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+}
+
+.grid {
+  column-count: 2;
+  gap: 1rem;
+}
+
+@media (min-width: 768px) {
+  .grid {
+    column-count: 3;
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    column-count: 4;
+  }
+}
+
+.gridItem {
+  break-inside: avoid;
+  cursor: pointer;
+  margin-bottom: 1rem;
+}
+
+.gridItemInner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  box-shadow: var(--shadow-soft);
+  transition: box-shadow 0.3s;
+}
+
+.gridItemInner:hover {
+  box-shadow: var(--shadow-hover);
+}
+
+.gridImage {
+  width: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+  display: block;
+}
+
+.gridItemInner:hover .gridImage {
+  transform: scale(1.05);
+}
+
+.gridOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.6), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.gridItemInner:hover .gridOverlay {
+  opacity: 1;
+}
+
+.gridHoverInfo {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 0.75rem;
+  transform: translateY(100%);
+  transition: transform 0.3s;
+}
+
+.gridItemInner:hover .gridHoverInfo {
+  transform: translateY(0);
+}
+
+.gridCategoryBadge {
+  display: inline-block;
+  background: rgba(212, 132, 154, 0.9);
+  color: white;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  margin-bottom: 0.25rem;
+}
+
+.gridMasterLabel {
+  color: rgba(255,255,255,0.8);
+  font-size: 0.75rem;
+}
+
+.gridCaption {
+  padding: 0.5rem 0.25rem 0.75rem;
+}
+
+.gridCaptionTitle {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text, #2c2020);
+  line-height: 1.35;
+}
+
+.gridCaptionMaster {
+  font-size: 0.75rem;
+  color: var(--color-muted, #9a8a82);
+  margin-top: 0.125rem;
+}
+
+.emptyState {
+  text-align: center;
+  padding: 5rem 0;
+  color: var(--color-muted, #9a8a82);
+}
+
+/* Lightbox */
+.lightboxBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.8);
+  backdrop-filter: blur(4px);
+  padding: 1rem;
+}
+
+.lightboxInner {
+  position: relative;
+  width: 100%;
+  max-width: 48rem;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.lightboxCloseBtn {
+  position: absolute;
+  top: -3rem;
+  right: 0;
+  color: rgba(255,255,255,0.7);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.lightboxCloseBtn:hover {
+  color: white;
+}
+
+.lightboxImageWrap {
+  position: relative;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: black;
+}
+
+.lightboxImage {
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+}
+
+.lightboxCaption {
+  margin-top: 1rem;
+  padding: 0 0.5rem;
+  color: white;
+}
+
+.lightboxCaptionRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.lightboxCategoryBadge {
+  display: inline-block;
+  background: rgba(212, 132, 154, 0.8);
+  color: white;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+}
+
+.lightboxMasterLabel {
+  color: rgba(255,255,255,0.6);
+  font-size: 0.875rem;
+}
+
+.lightboxCaptionText {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.lightboxNav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  padding: 0 0.5rem;
+}
+
+.lightboxNavBtn {
+  pointer-events: auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  background: rgba(255,255,255,0.1);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  transition: background 0.2s;
+}
+
+.lightboxNavBtn:hover {
+  background: rgba(255,255,255,0.2);
+}
+
+.lightboxCounter {
+  text-align: center;
+  margin-top: 0.75rem;
+  color: rgba(255,255,255,0.5);
+  font-size: 0.875rem;
+}
